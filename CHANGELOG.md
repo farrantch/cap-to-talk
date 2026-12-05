@@ -5,6 +5,12 @@ All notable changes to Cap To Talk are documented here. This project follows
 
 ## [Unreleased]
 
+### Changed
+
+- The microphone turns on only after the dictation key has been held for
+  `[input].min_hold_seconds`, so an accidental tap no longer switches it on.
+  Start speaking when the Recording popup appears.
+
 ## [0.3.0b3] - 2026-12-05
 
 ### Changed

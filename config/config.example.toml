@@ -21,7 +21,8 @@ post_roll_seconds = 0.25
 hotkey = "auto"
 # X11 keycode used for auto/caps_lock on Linux; normally Caps Lock.
 ptt_keycode = 66
-# Shorter presses are ignored as accidental. Speech during the hold is kept.
+# Recording starts once the key has been held this long; shorter presses are
+# ignored. Speak after the Recording popup appears.
 min_hold_seconds = 0.3
 
 [transcription]
