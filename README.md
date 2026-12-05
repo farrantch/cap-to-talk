@@ -38,7 +38,8 @@ Local models come in three sizes: standard (about 3.5 GB, 8 GB of RAM), light
 your API key when asked, or press Enter and add it later. Keys go into Keychain
 on macOS or your login keyring on Linux, never into a file.
 
-Run the command again to update; your choices are kept. To pass options, add
+Run the command again to update; your choices are kept, and a running Cap To Talk
+restarts with the update. To pass options, add
 them after `--`, for example `... install.sh)" -- --autostart`:
 
 | Option | Effect |

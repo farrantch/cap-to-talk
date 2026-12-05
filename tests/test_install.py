@@ -2,6 +2,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -261,6 +262,42 @@ def test_rerun_keeps_settings_and_manages_only_its_autostart(installer):
         installer.autostart.read_text()
         == "[Desktop Entry]\nExec=/another/cap-to-talk\n"
     )
+
+
+def test_rerun_restarts_a_running_copy_even_with_no_start(installer, tmp_path):
+    installer.env["ANTHROPIC_API_KEY"] = "sk-ant-test"
+    installer.install("--setup", "claude")
+    start = installer.project / "scripts/start.sh"
+    installer.fake(start, 'printf "start.sh\\n" >> "$TEST_CALLS"\n')
+    running = subprocess.Popen(
+        ["bash", "-c", "trap 'exit 0' TERM; while :; do sleep 0.1; done", str(start)]
+    )
+    unrelated = subprocess.Popen(["sleep", "30"])
+    pid_file = tmp_path / f"cap-to-talk-{os.getuid()}.pid"
+    installer.env["DISPLAY"] = ":0"
+    try:
+        pid_file.write_text(f"{unrelated.pid}\n")
+        installer.install()
+        assert unrelated.poll() is None
+        assert "start.sh" not in installer.recorded()
+
+        pid_file.write_text(f"{running.pid}\n")
+        result = installer.run("--no-start", "--skip-system-packages")
+        assert result.returncode == 0, result.stderr
+        assert running.wait(timeout=5) == 0
+    finally:
+        running.kill()
+        unrelated.kill()
+
+    assert "Cap To Talk restarted with the update." in result.stdout
+    assert not pid_file.exists()
+    assert f"flock -w 10 {tmp_path}/cap-to-talk-{os.getuid()}.lock true" in (
+        installer.recorded()
+    )
+    deadline = time.monotonic() + 5
+    while "start.sh" not in installer.recorded() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert "start.sh" in installer.recorded()
 
 
 def test_download_clones_a_copy_and_installs_from_it(installer, tmp_path):
