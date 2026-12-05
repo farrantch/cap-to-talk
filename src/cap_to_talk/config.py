@@ -53,6 +53,7 @@ class Settings:
     audio_device: str | int | None = None
     ptt_keycode: int = 66
     hotkey: str = "auto"
+    min_hold_seconds: float = 0.3
     post_roll_seconds: float = 0.25
     asr_url: str = "http://127.0.0.1:8080/v1/audio/transcriptions"
     asr_health_url: str = "http://127.0.0.1:8080/health"
@@ -114,6 +115,7 @@ _TOML_FIELDS: dict[tuple[str, str], str] = {
     ("audio", "post_roll_seconds"): "post_roll_seconds",
     ("input", "ptt_keycode"): "ptt_keycode",
     ("input", "hotkey"): "hotkey",
+    ("input", "min_hold_seconds"): "min_hold_seconds",
     ("services", "asr_url"): "asr_url",
     ("services", "asr_health_url"): "asr_health_url",
     ("services", "asr_model"): "asr_model",
@@ -134,6 +136,7 @@ _ENV_FIELD_SPECS: dict[str, tuple[str, type]] = {
     "AUDIO_DEVICE": ("audio_device", str),
     "PTT_KEYCODE": ("ptt_keycode", int),
     "HOTKEY": ("hotkey", str),
+    "MIN_HOLD_SECONDS": ("min_hold_seconds", float),
     "POST_ROLL_SECONDS": ("post_roll_seconds", float),
     "ASR_URL": ("asr_url", str),
     "ASR_HEALTH_URL": ("asr_health_url", str),
@@ -311,6 +314,8 @@ def validate_settings(settings: Settings) -> None:
         raise ValueError("input.ptt_keycode must be between 1 and 255")
     if settings.hotkey not in ("auto", "caps_lock", *(f"f{i}" for i in range(1, 13))):
         raise ValueError("input.hotkey must be auto, caps_lock, or f1 through f12")
+    if not 0 <= settings.min_hold_seconds <= 5:
+        raise ValueError("input.min_hold_seconds must be between 0 and 5")
     if not 1 <= settings.status_port <= 65_535:
         raise ValueError("ui.status_port must be between 1 and 65535")
     if settings.typing_delay_ms < 0:

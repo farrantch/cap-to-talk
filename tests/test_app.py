@@ -1,3 +1,4 @@
+import threading
 from unittest.mock import Mock, call
 
 import numpy as np
@@ -251,3 +252,55 @@ def test_stopping_during_provider_request_prevents_late_insertion(
     desktop.insert_text.assert_not_called()
     instance.services.rewrite.assert_not_called()
     desktop.release_target.assert_called_once_with("target")
+
+
+def test_press_shorter_than_min_hold_is_ignored_silently(
+    tmp_path, monkeypatch, desktop
+):
+    settings = Settings(min_hold_seconds=5).with_runtime_paths(tmp_path)
+    instance = app.VoiceDictationApp(settings, desktop=desktop)
+    desktop.capture_target.return_value = "target"
+    stream = Mock()
+    monkeypatch.setattr(app.sd, "InputStream", Mock(return_value=stream))
+    status = Mock()
+    monkeypatch.setattr(app, "send_status", status)
+
+    instance.start_recording()
+    instance.stop_recording()
+
+    stream.close.assert_called_once()
+    desktop.release_target.assert_called_once_with("target")
+    desktop.notify.assert_not_called()
+    status.assert_not_called()
+    assert not instance.recording
+    assert not instance.transcribing
+    assert instance.current_target_window is None
+
+
+def test_press_held_past_min_hold_records_audio_from_the_press(
+    tmp_path, monkeypatch, desktop
+):
+    settings = Settings(min_hold_seconds=0.01, post_roll_seconds=0)
+    instance = app.VoiceDictationApp(
+        settings.with_runtime_paths(tmp_path), desktop=desktop
+    )
+    desktop.capture_target.return_value = "target"
+    monkeypatch.setattr(app.sd, "InputStream", Mock(return_value=Mock()))
+    status = Mock()
+    monkeypatch.setattr(app, "send_status", status)
+    processed = threading.Event()
+    process = Mock(side_effect=lambda *args: processed.set())
+    monkeypatch.setattr(instance, "_process_audio", process)
+
+    instance.start_recording()
+    instance.frames.append(np.ones((4000, 1)))
+    instance._hold_timer.join()
+    status.assert_called_once_with(instance.settings, "🎙 Recording")
+    instance.stop_recording()
+
+    assert processed.wait(2)
+    desktop.release_target.assert_not_called()
+    assert instance.transcribing is True
+    audio, raw_mode, target = process.call_args.args
+    assert len(audio) == 4000
+    assert (raw_mode, target) == (False, "target")

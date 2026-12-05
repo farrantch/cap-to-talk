@@ -35,7 +35,9 @@ jobs:
 
   tests:
     name: Tests (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    # Same image as the release build. Ubuntu 26.04's PortAudio fails to
+    # initialize at import when no PulseAudio server is running.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:

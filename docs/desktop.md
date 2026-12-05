@@ -60,6 +60,9 @@ hotkey = "auto"
 You can also set `CAP_TO_TALK_HOTKEY=f9`. Restart after changing settings.
 Hold Shift before pressing the dictation key for raw transcription. Auto-repeat
 does not restart recording or change the mode selected at the first press.
+A press shorter than `min_hold_seconds` (0.3 by default) is ignored as
+accidental; recording still starts at the press, so speech during the hold is
+kept. Set it to 0 to record every press.
 
 macOS reports Caps Lock only as a toggle, so while dictation runs Cap To Talk
 remaps it to F18 with `hidutil` and listens for F18. Stopping restores your

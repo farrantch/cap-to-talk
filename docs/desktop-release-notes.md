@@ -3,7 +3,7 @@
 Cap To Talk now includes a settings window and tray/menu-bar controls,
 configurable microphones and shortcuts, provider selection, API-key storage in
 the operating system's credential store, and a bottom-right status popup while
-you dictate.
+you dictate. A quick, accidental tap of the dictation key is ignored.
 
 Choose separate transcription/cleanup providers or one audio-capable model.
 Connect your own provider account or an existing local service.

@@ -5,6 +5,14 @@ All notable changes to Cap To Talk are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.3.0b3] - 2026-12-05
+
+### Changed
+
+- A dictation-key press shorter than 0.3 seconds is ignored as accidental, with
+  no popup or "Recording too short" warning. Speech during the hold is still
+  recorded. Change it with `[input].min_hold_seconds`.
+
 ## [0.3.0b2] - 2026-10-26
 
 ### Added
@@ -110,7 +118,8 @@ All notable changes to Cap To Talk are documented here. This project follows
 - Privacy-conscious logging and immediate temporary-audio cleanup.
 - Automated tests, linting, dependency auditing, and CodeQL analysis.
 
-[Unreleased]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b2...HEAD
+[Unreleased]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b3...HEAD
+[0.3.0b3]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b2...v0.3.0b3
 [0.3.0b2]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b1...v0.3.0b2
 [0.3.0b1]: https://github.com/farrantch/cap-to-talk/compare/v0.2.0...v0.3.0b1
 [0.2.0]: https://github.com/farrantch/cap-to-talk/compare/v0.1.0...v0.2.0
