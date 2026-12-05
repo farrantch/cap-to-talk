@@ -258,7 +258,7 @@ def test_stopping_during_provider_request_prevents_late_insertion(
 
 
 def test_press_shorter_than_min_hold_never_turns_on_the_microphone(
-    tmp_path, monkeypatch, desktop
+    tmp_path, monkeypatch, desktop, caplog
 ):
     settings = Settings(min_hold_seconds=5).with_runtime_paths(tmp_path)
     instance = app.VoiceDictationApp(settings, desktop=desktop)
@@ -272,8 +272,10 @@ def test_press_shorter_than_min_hold_never_turns_on_the_microphone(
         on_release()
 
     desktop.run_hotkey_loop.side_effect = listen
-    instance.run()
+    with caplog.at_level("INFO"):
+        instance.run()
 
+    assert "Ignored a press shorter than the minimum hold" in caplog.text
     microphone.assert_not_called()
     desktop.capture_target.assert_not_called()
     desktop.notify.assert_not_called()

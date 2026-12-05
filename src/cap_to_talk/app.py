@@ -31,6 +31,7 @@ class VoiceDictationApp:
         self.recording = False
         # Starts recording once the key has been held for min_hold_seconds.
         self._hold_timer: threading.Timer | None = None
+        self._held = False
         self.transcribing = False
         self.frames: list[np.ndarray[Any, Any]] = []
         self.stream: sd.InputStream | None = None
@@ -234,18 +235,24 @@ class VoiceDictationApp:
 
     def _on_press(self, raw_mode: bool) -> None:
         # Nothing starts, not even the microphone, until the key has been held
-        # long enough; an accidental tap leaves no trace.
+        # long enough; an accidental tap only leaves a log line.
         if self.settings.min_hold_seconds <= 0:
+            self._held = True
             self.start_recording(raw_mode=raw_mode)
             return
+        self._held = False
         timer = threading.Timer(
             self.settings.min_hold_seconds,
-            self.start_recording,
+            self._hold_reached,
             kwargs={"raw_mode": raw_mode},
         )
         timer.daemon = True
         self._hold_timer = timer
         timer.start()
+
+    def _hold_reached(self, *, raw_mode: bool) -> None:
+        self._held = True
+        self.start_recording(raw_mode=raw_mode)
 
     def _cancel_hold(self) -> None:
         timer, self._hold_timer = self._hold_timer, None
@@ -256,6 +263,9 @@ class VoiceDictationApp:
 
     def _on_release(self) -> None:
         self._cancel_hold()
+        if not self._held:
+            LOGGER.info("Ignored a press shorter than the minimum hold")
+            return
         with self.lock:
             recording = self.recording
         if recording:
