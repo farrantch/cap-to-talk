@@ -23,7 +23,7 @@ hotkey = "auto"
 ptt_keycode = 66
 # Recording starts once the key has been held this long; shorter presses are
 # ignored. Speak after the Recording popup appears.
-min_hold_seconds = 0.3
+min_hold_seconds = 0.5
 
 [transcription]
 # Used only in two-stage mode.

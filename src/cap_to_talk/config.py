@@ -53,7 +53,7 @@ class Settings:
     audio_device: str | int | None = None
     ptt_keycode: int = 66
     hotkey: str = "auto"
-    min_hold_seconds: float = 0.3
+    min_hold_seconds: float = 0.5
     post_roll_seconds: float = 0.25
     asr_url: str = "http://127.0.0.1:8080/v1/audio/transcriptions"
     asr_health_url: str = "http://127.0.0.1:8080/health"

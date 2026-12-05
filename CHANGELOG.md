@@ -12,6 +12,7 @@ All notable changes to Cap To Talk are documented here. This project follows
 - The microphone turns on only after the dictation key has been held for
   `[input].min_hold_seconds`, so an accidental tap no longer switches it on.
   Start speaking when the Recording popup appears.
+- The default minimum hold is 0.5 seconds, up from 0.3.
 - On Linux, rerunning the installer stops a running Cap To Talk before updating
   and starts it again afterwards, so the update takes effect right away.
 
