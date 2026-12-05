@@ -305,9 +305,9 @@ def test_hotkey_environment_override(tmp_path, monkeypatch):
 
 def test_min_hold_configuration(tmp_path, monkeypatch):
     path = tmp_path / "config.toml"
-    assert load_settings(path).min_hold_seconds == 0.3
-    path.write_text("[input]\nmin_hold_seconds = 0.5\n")
     assert load_settings(path).min_hold_seconds == 0.5
+    path.write_text("[input]\nmin_hold_seconds = 0.8\n")
+    assert load_settings(path).min_hold_seconds == 0.8
     monkeypatch.setenv("CAP_TO_TALK_MIN_HOLD_SECONDS", "0")
     assert load_settings(path).min_hold_seconds == 0
 

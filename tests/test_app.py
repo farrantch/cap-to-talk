@@ -1,4 +1,3 @@
-import threading
 from unittest.mock import Mock, call
 
 import numpy as np
@@ -135,7 +134,7 @@ def test_two_stage_raw_shortcut_still_skips_cleanup(tmp_path, monkeypatch, deskt
 def test_recording_uses_desktop_target_and_closes_microphone_on_listener_exit(
     tmp_path, monkeypatch, desktop
 ):
-    settings = Settings().with_runtime_paths(tmp_path)
+    settings = Settings(min_hold_seconds=0).with_runtime_paths(tmp_path)
     instance = app.VoiceDictationApp(settings, desktop=desktop)
     desktop.capture_target.return_value = "captured-window"
     stream = Mock()
@@ -165,9 +164,13 @@ def test_recording_uses_desktop_target_and_closes_microphone_on_listener_exit(
 
 def test_desktop_press_and_release_drive_recording_callbacks(tmp_path, desktop):
     instance = app.VoiceDictationApp(
-        Settings().with_runtime_paths(tmp_path), desktop=desktop
+        Settings(min_hold_seconds=0).with_runtime_paths(tmp_path), desktop=desktop
     )
-    instance.start_recording = Mock()
+
+    def start(*, raw_mode):
+        instance.recording = True
+
+    instance.start_recording = Mock(side_effect=start)
     instance.stop_recording = Mock()
 
     def listen(*, on_press, on_release, on_ready):
@@ -254,53 +257,48 @@ def test_stopping_during_provider_request_prevents_late_insertion(
     desktop.release_target.assert_called_once_with("target")
 
 
-def test_press_shorter_than_min_hold_is_ignored_silently(
-    tmp_path, monkeypatch, desktop
+def test_press_shorter_than_min_hold_never_turns_on_the_microphone(
+    tmp_path, monkeypatch, desktop, caplog
 ):
     settings = Settings(min_hold_seconds=5).with_runtime_paths(tmp_path)
     instance = app.VoiceDictationApp(settings, desktop=desktop)
-    desktop.capture_target.return_value = "target"
-    stream = Mock()
-    monkeypatch.setattr(app.sd, "InputStream", Mock(return_value=stream))
+    microphone = Mock()
+    monkeypatch.setattr(app.sd, "InputStream", microphone)
     status = Mock()
     monkeypatch.setattr(app, "send_status", status)
 
-    instance.start_recording()
-    instance.stop_recording()
+    def listen(*, on_press, on_release, on_ready):
+        on_press(False)
+        on_release()
 
-    stream.close.assert_called_once()
-    desktop.release_target.assert_called_once_with("target")
+    desktop.run_hotkey_loop.side_effect = listen
+    with caplog.at_level("INFO"):
+        instance.run()
+
+    assert "Ignored a press shorter than the minimum hold" in caplog.text
+    microphone.assert_not_called()
+    desktop.capture_target.assert_not_called()
     desktop.notify.assert_not_called()
     status.assert_not_called()
     assert not instance.recording
-    assert not instance.transcribing
-    assert instance.current_target_window is None
 
 
-def test_press_held_past_min_hold_records_audio_from_the_press(
+def test_press_held_past_min_hold_starts_and_stops_recording(
     tmp_path, monkeypatch, desktop
 ):
-    settings = Settings(min_hold_seconds=0.01, post_roll_seconds=0)
-    instance = app.VoiceDictationApp(
-        settings.with_runtime_paths(tmp_path), desktop=desktop
-    )
+    settings = Settings(min_hold_seconds=0.01).with_runtime_paths(tmp_path)
+    instance = app.VoiceDictationApp(settings, desktop=desktop)
     desktop.capture_target.return_value = "target"
     monkeypatch.setattr(app.sd, "InputStream", Mock(return_value=Mock()))
     status = Mock()
     monkeypatch.setattr(app, "send_status", status)
-    processed = threading.Event()
-    process = Mock(side_effect=lambda *args: processed.set())
-    monkeypatch.setattr(instance, "_process_audio", process)
+    instance.stop_recording = Mock()
 
-    instance.start_recording()
-    instance.frames.append(np.ones((4000, 1)))
+    instance._on_press(True)
     instance._hold_timer.join()
-    status.assert_called_once_with(instance.settings, "🎙 Recording")
-    instance.stop_recording()
+    assert instance.recording
+    assert instance.current_raw_mode is True
+    status.assert_called_once_with(instance.settings, "🎙 Recording — RAW")
+    instance._on_release()
 
-    assert processed.wait(2)
-    desktop.release_target.assert_not_called()
-    assert instance.transcribing is True
-    audio, raw_mode, target = process.call_args.args
-    assert len(audio) == 4000
-    assert (raw_mode, target) == (False, "target")
+    instance.stop_recording.assert_called_once_with()

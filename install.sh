@@ -740,7 +740,32 @@ linux_link_command() {
     ln -sfn "${source}" "${destination}"
 }
 
+# Stop the copy scripts/start.sh runs; fail (1) if none from this project runs.
+linux_stop_running() {
+    local runtime_dir="${XDG_RUNTIME_DIR:-/tmp}"
+    local pid_file="${runtime_dir}/cap-to-talk-${UID}.pid"
+    local pid index
+    [[ -f "${pid_file}" ]] || return 1
+    pid="$(<"${pid_file}")"
+    if ! [[ "${pid}" =~ ^[0-9]+$ && -r "/proc/${pid}/cmdline" ]] \
+        || ! tr '\0' ' ' <"/proc/${pid}/cmdline" | grep -Fq "${project_dir}"; then
+        rm -f -- "${pid_file}"
+        return 1
+    fi
+    log "Stopping the running Cap To Talk"
+    kill "${pid}" 2>/dev/null || true
+    for ((index = 1; index <= 20; index++)); do
+        kill -0 "${pid}" 2>/dev/null || break
+        sleep 0.25
+    done
+    # The app and status processes keep the launcher's lock until they exit.
+    flock -w 10 "${runtime_dir}/cap-to-talk-${UID}.lock" true \
+        || fail "Cap To Talk did not stop. Quit it, then rerun the installer."
+    rm -f -- "${pid_file}"
+}
+
 linux_install() {
+    local was_running=false
     [[ "${XDG_SESSION_TYPE:-}" != wayland ]] \
         || fail "Wayland is not supported. Log into an X11 session and rerun."
 
@@ -826,6 +851,9 @@ EOF
         install_ollama
     fi
 
+    if linux_stop_running; then
+        was_running=true
+    fi
     log "Installing Cap To Talk"
     python3 -m venv "${project_dir}/.venv"
     "${project_dir}/.venv/bin/python" -m pip install --upgrade pip
@@ -858,6 +886,9 @@ EOF
     elif [[ -n "${key_needed}" ]]; then
         printf '\nInstalled. Save your API key, then start Cap To Talk from your\n'
         printf 'applications menu:\n  cap-to-talk --save-key %s\n' "${key_needed}"
+    elif [[ "${was_running}" == true && "${XDG_SESSION_TYPE:-}" == x11 && -n "${DISPLAY:-}" ]]; then
+        nohup "${project_dir}/scripts/start.sh" >/dev/null 2>&1 &
+        printf '\nInstalled. Cap To Talk restarted with the update.\n'
     elif [[ "${start_app}" == true && "${XDG_SESSION_TYPE:-}" == x11 && -n "${DISPLAY:-}" ]]; then
         nohup "${project_dir}/scripts/start.sh" >/dev/null 2>&1 &
         printf '\nInstalled. Cap To Talk is starting; hold Caps Lock to try it.\n'
@@ -870,7 +901,7 @@ EOF
 }
 
 linux_uninstall() {
-    local pid_file pid command_name command_link
+    local command_name command_link
     project_dir="${checkout:-${managed_dir}}"
     printf 'This removes Cap To Talk from %s and its OpenASR user service.\n' "${project_dir}"
     printf 'Saved keys, models, OpenASR, and Ollama are kept.\n'
@@ -881,15 +912,7 @@ linux_uninstall() {
     fi
     confirm
 
-    pid_file="${XDG_RUNTIME_DIR:-/tmp}/cap-to-talk-${UID}.pid"
-    if [[ -f "${pid_file}" ]]; then
-        pid="$(<"${pid_file}")"
-        if [[ "${pid}" =~ ^[0-9]+$ && -r "/proc/${pid}/cmdline" ]] \
-            && tr '\0' ' ' <"/proc/${pid}/cmdline" | grep -Fq "${project_dir}"; then
-            kill "${pid}" 2>/dev/null || true
-        fi
-        rm -f -- "${pid_file}"
-    fi
+    linux_stop_running || true
 
     systemctl --user disable --now cap-to-talk-openasr.service 2>/dev/null || true
     rm -f -- "${service_file}"
