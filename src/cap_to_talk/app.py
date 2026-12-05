@@ -29,6 +29,10 @@ class VoiceDictationApp:
             desktop if desktop is not None else create_desktop_backend(settings)
         )
         self.recording = False
+        # False until the key is held for min_hold_seconds; a shorter press is
+        # treated as accidental and discarded without any status message.
+        self.held = False
+        self._hold_timer: threading.Timer | None = None
         self.transcribing = False
         self.frames: list[np.ndarray[Any, Any]] = []
         self.stream: sd.InputStream | None = None
@@ -71,6 +75,7 @@ class VoiceDictationApp:
 
             self.frames = []
             self.recording = True
+            self.held = False
             self.current_raw_mode = raw_mode
             try:
                 self.current_target_window = self.desktop.capture_target()
@@ -99,6 +104,25 @@ class VoiceDictationApp:
                 self.desktop.notify("⚠ Microphone error", 3_000)
                 return
 
+        # The microphone is already open, so speech during the hold is kept.
+        if self.settings.min_hold_seconds > 0:
+            timer = threading.Timer(
+                self.settings.min_hold_seconds,
+                self._confirm_hold,
+                kwargs={"raw_mode": raw_mode},
+            )
+            timer.daemon = True
+            self._hold_timer = timer
+            timer.start()
+        else:
+            self._confirm_hold(raw_mode=raw_mode)
+
+    def _confirm_hold(self, *, raw_mode: bool) -> None:
+        with self.lock:
+            if not self.recording:
+                return
+            self.held = True
+
         if raw_mode:
             LOGGER.info("Recording in raw mode")
             self.desktop.notify("🎙 Recording — RAW", 60_000)
@@ -108,7 +132,30 @@ class VoiceDictationApp:
             self.desktop.notify("🎙 Recording", 60_000)
             send_status(self.settings, "🎙 Recording")
 
+    def _cancel_hold_timer(self) -> None:
+        timer, self._hold_timer = self._hold_timer, None
+        if timer is not None:
+            timer.cancel()
+            # Let a confirmation already in progress finish before deciding.
+            timer.join()
+
     def stop_recording(self) -> None:
+        self._cancel_hold_timer()
+        with self.lock:
+            if self.recording and not self.held:
+                self.recording = False
+                self.frames = []
+                target_window, self.current_target_window = (
+                    self.current_target_window,
+                    None,
+                )
+                try:
+                    self._close_stream()
+                finally:
+                    self.desktop.release_target(target_window)
+                LOGGER.info("Ignored a press shorter than the minimum hold")
+                return
+
         time.sleep(self.settings.post_roll_seconds)
 
         with self.lock:
@@ -221,6 +268,7 @@ class VoiceDictationApp:
 
     def close(self) -> None:
         self._closed.set()
+        self._cancel_hold_timer()
         with self.lock:
             self.recording = False
             try:

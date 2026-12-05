@@ -5,6 +5,12 @@ All notable changes to Cap To Talk are documented here. This project follows
 
 ## [Unreleased]
 
+### Changed
+
+- A dictation-key press shorter than 0.3 seconds is ignored as accidental, with
+  no popup or "Recording too short" warning. Speech during the hold is still
+  recorded. Change it with `[input].min_hold_seconds`.
+
 ## [0.3.0b2] - 2026-10-26
 
 ### Added

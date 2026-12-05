@@ -303,6 +303,23 @@ def test_hotkey_environment_override(tmp_path, monkeypatch):
     assert load_settings(tmp_path / "config.toml").hotkey == "f10"
 
 
+def test_min_hold_configuration(tmp_path, monkeypatch):
+    path = tmp_path / "config.toml"
+    assert load_settings(path).min_hold_seconds == 0.3
+    path.write_text("[input]\nmin_hold_seconds = 0.5\n")
+    assert load_settings(path).min_hold_seconds == 0.5
+    monkeypatch.setenv("CAP_TO_TALK_MIN_HOLD_SECONDS", "0")
+    assert load_settings(path).min_hold_seconds == 0
+
+
+@pytest.mark.parametrize("value", ["-0.1", "6", "nan"])
+def test_invalid_min_hold_is_rejected(tmp_path, value):
+    path = tmp_path / "config.toml"
+    path.write_text(f"[input]\nmin_hold_seconds = {value}\n")
+    with pytest.raises(ValueError, match="input.min_hold_seconds"):
+        load_settings(path)
+
+
 @pytest.mark.parametrize("platform_name", ["darwin", "win32", "linux"])
 def test_native_config_locations(tmp_path, monkeypatch, platform_name):
     from types import SimpleNamespace
