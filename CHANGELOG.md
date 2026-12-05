@@ -5,6 +5,8 @@ All notable changes to Cap To Talk are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.3.0b4] - 2026-12-05
+
 ### Changed
 
 - The microphone turns on only after the dictation key has been held for
@@ -124,7 +126,8 @@ All notable changes to Cap To Talk are documented here. This project follows
 - Privacy-conscious logging and immediate temporary-audio cleanup.
 - Automated tests, linting, dependency auditing, and CodeQL analysis.
 
-[Unreleased]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b3...HEAD
+[Unreleased]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b4...HEAD
+[0.3.0b4]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b3...v0.3.0b4
 [0.3.0b3]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b2...v0.3.0b3
 [0.3.0b2]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b1...v0.3.0b2
 [0.3.0b1]: https://github.com/farrantch/cap-to-talk/compare/v0.2.0...v0.3.0b1
