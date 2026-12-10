@@ -365,7 +365,7 @@ def test_download_installs_the_newest_release(installer, tmp_path):
     assert result.returncode == 0, result.stderr
     recorded = installer.recorded()
     assert f"{checkout} refs/tags/v9.0.0b1" in recorded
-    assert not any("api.github.com" in line for line in recorded)
+    assert not any(line.startswith("curl") for line in recorded)
     assert "download v9.0.0b1 into" in result.stdout
 
 
