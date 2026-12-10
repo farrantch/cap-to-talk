@@ -38,9 +38,8 @@ Local models come in three sizes: standard (about 3.5 GB, 8 GB of RAM), light
 your API key when asked, or press Enter and add it later. Keys go into Keychain
 on macOS or your login keyring on Linux, never into a file.
 
-Run the command again to update; your choices, including `--autostart`, are
-kept, and a running Cap To Talk
-restarts with the update. To pass options, add
+Run the command again to update to the newest release; your choices, including
+`--autostart`, are kept, and a running Cap To Talk restarts with the update. To pass options, add
 them after `--`, for example `... install.sh)" -- --autostart`:
 
 | Option | Effect |
@@ -49,6 +48,7 @@ them after `--`, for example `... install.sh)" -- --autostart`:
 | `--size standard\|light\|best` | Choose the local model size |
 | `--yes` | Accept the defaults (local, standard) |
 | `--autostart` | Linux: start Cap To Talk at login (`--no-autostart` stops it) |
+| `--version TAG` | Install a specific release, such as `v0.3.0b5` |
 | `--uninstall` | Remove Cap To Talk; add `--purge` to delete settings too |
 
 After installing:

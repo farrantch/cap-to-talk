@@ -49,8 +49,9 @@ See [provider examples](providers.md) for endpoint and model requirements.
   off before starting. Unsigned beta updates need these permissions granted again.
 - **Windows:** allow desktop applications to use the microphone. The default
   key is Caps Lock. Input into applications running with higher privileges may fail.
-- **Linux:** use an X11 session, or GNOME on Wayland after running the
-  installer, which adds keyboard access there. The default key is Caps Lock. The
+- **Linux:** use an X11 session or GNOME on Wayland. On Wayland, the `.deb`
+  and the install command add a udev rule for keyboard access; to run from
+  source there, run the install command first. The default key is Caps Lock. The
   GUI prepares and restores its mapping; a function key leaves the Caps Lock
   mapping alone.
 

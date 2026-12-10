@@ -19,7 +19,6 @@ PROJECT_FILES = (
     "config/master-hotwords.example.txt",
 )
 FAKE_COMMANDS = (
-    "curl",
     "flock",
     "notify-send",
     "setxkbmap",
@@ -57,6 +56,15 @@ class Installer:
                 fake_bin / command,
                 'printf "%s %s\\n" "${0##*/}" "$*" >> "$TEST_CALLS"\n',
             )
+        # GitHub lists the newest release first; other URLs only answer.
+        self.fake(
+            fake_bin / "curl",
+            'printf "curl %s\\n" "$*" >> "$TEST_CALLS"\n'
+            'if [[ "$*" == *api.github.com/*/releases* ]]; then\n'
+            '    printf \'[{"tag_name": "v9.0.0b2"}, \' > "${@: -1}"\n'
+            '    printf \'{"tag_name": "v9.0.0b1"}]\' >> "${@: -1}"\n'
+            "fi\n",
+        )
         # sudo only records, except that it really copies the udev rule.
         self.fake(
             fake_bin / "sudo",
@@ -79,7 +87,9 @@ class Installer:
         self.fake(
             fake_bin / "git",
             'printf "git %s\\n" "$*" >> "$TEST_CALLS"\n'
-            '[[ "$1" == clone ]] && mkdir -p "$3" && cp -R "$TEST_SOURCE"/. "$3"\n',
+            'if [[ "$1" == clone ]]; then\n'
+            '    mkdir -p "$3/.git" && cp -R "$TEST_SOURCE"/. "$3"\n'
+            "fi\n",
         )
         self.home = tmp_path / "home"
         self.udev = tmp_path / "udev"
@@ -316,28 +326,47 @@ def test_rerun_restarts_a_running_copy_even_with_no_start(installer, tmp_path):
     assert "start.sh" in installer.recorded()
 
 
-def test_download_clones_a_copy_and_installs_from_it(installer, tmp_path):
+def test_download_installs_the_newest_release(installer, tmp_path):
     download = tmp_path / "download/install.sh"
     download.parent.mkdir()
     shutil.copy2(PROJECT_ROOT / "install.sh", download)
-
-    result = installer.run(
-        "--no-start",
-        "--skip-system-packages",
-        "--setup",
-        "later",
-        script=download,
-    )
-
-    assert result.returncode == 0, result.stderr
+    options = ("--no-start", "--skip-system-packages", "--setup", "later")
     managed = installer.data / "cap-to-talk"
-    assert (
-        f"git clone https://github.com/farrantch/cap-to-talk.git {managed}"
-        in installer.recorded()
+    checkout = f"git -C {managed} -c advice.detachedHead=false checkout --quiet"
+
+    result = installer.run(*options, script=download)
+    assert result.returncode == 0, result.stderr
+    recorded = installer.recorded()
+    assert any(
+        "api.github.com/repos/farrantch/cap-to-talk/releases" in line
+        for line in recorded
     )
+    assert (
+        f"git clone https://github.com/farrantch/cap-to-talk.git {managed}" in recorded
+    )
+    assert f"{checkout} refs/tags/v9.0.0b2" in recorded
     assert (managed / ".venv/bin/python").exists()
     assert f"Exec={managed}/scripts/start.sh" in installer.menu.read_text()
     assert result.stdout.count("Cap To Talk will:") == 1
+    assert "download the newest release into" in result.stdout
+
+    # Updating fetches the releases into the same copy.
+    installer.calls.write_text("")
+    result = installer.run(*options, script=download)
+    assert result.returncode == 0, result.stderr
+    recorded = installer.recorded()
+    assert f"git -C {managed} fetch --tags --force origin" in recorded
+    assert f"{checkout} refs/tags/v9.0.0b2" in recorded
+    assert not any(line.startswith("git clone") for line in recorded)
+
+    # A chosen release needs no lookup.
+    installer.calls.write_text("")
+    result = installer.run(*options, "--version", "v9.0.0b1", script=download)
+    assert result.returncode == 0, result.stderr
+    recorded = installer.recorded()
+    assert f"{checkout} refs/tags/v9.0.0b1" in recorded
+    assert not any("api.github.com" in line for line in recorded)
+    assert "download v9.0.0b1 into" in result.stdout
 
 
 def test_uninstall_keeps_settings_unless_purged(installer):
