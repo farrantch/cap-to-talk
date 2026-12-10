@@ -57,7 +57,7 @@ _ROWS = (
     (30, "asdfghjkl;'`", 'ASDFGHJKL:"~'),
     (43, "\\zxcvbnm,./", "|ZXCVBNM<>?"),
 )
-US_KEYS: dict[str, tuple[int, bool]] = {" ": (57, False), "\n": (28, False)}
+US_KEYS: dict[str, tuple[int, bool]] = {" ": (57, False)}
 for _first, _plain, _shifted in _ROWS:
     for _offset, (_key, _shifted_key) in enumerate(zip(_plain, _shifted, strict=True)):
         US_KEYS[_key] = (_first + _offset, False)

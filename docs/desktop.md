@@ -192,7 +192,8 @@ Before promoting either experimental port, test on its real target OS:
 2. Hold/release the default key and a configured function key, including repeat
    and Shift raw mode. Confirm stopping the app restores normal key behavior.
 3. Record into a plain text editor and a browser field using the configured
-   provider. Check punctuation, accents, emoji, and line breaks.
+   provider. Check punctuation, accents, and emoji, and that no line
+   break presses Enter.
 4. Switch windows while processing, close the original window, and interrupt
    insertion with another window switch. Confirm text reaches the intended window.
 5. Stop during recording/processing and retry after microphone or provider failure.

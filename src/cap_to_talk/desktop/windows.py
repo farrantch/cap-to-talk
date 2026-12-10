@@ -98,12 +98,6 @@ def virtual_key(hotkey: str) -> int:
 
 
 def keyboard_inputs(char: str) -> list[INPUT]:
-    if char in ("\n", "\t"):
-        key = 0x0D if char == "\n" else 0x09
-        return [
-            INPUT(type=1, ki=KEYBDINPUT(wVk=key, dwFlags=flags, dwExtraInfo=EVENT_TAG))
-            for flags in (0, 2)
-        ]
     encoded = char.encode("utf-16-le")
     return [
         INPUT(

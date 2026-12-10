@@ -86,7 +86,7 @@ def test_text_becomes_us_layout_key_presses():
         (24, False),
         (37, False),
         (40, True),
-        (28, False),
+        (57, False),  # The line break is typed as a space.
         (6, False),
     ]
     assert missing == "€"

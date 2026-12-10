@@ -277,7 +277,8 @@ def test_linux_insert_restores_focus_after_typing_into_original_window(monkeypat
     )
 
     pause.assert_called_once()
-    typed.assert_called_once_with("First line.\nSecond line.", 3)
+    # The line break is typed as a space, never as Enter.
+    typed.assert_called_once_with("First line. Second line.", 3)
     assert [item.args[0] for item in run.call_args_list] == [
         ["xdotool", "windowactivate", "--sync", "original-window"],
         ["xdotool", "windowactivate", "--sync", "current-window"],

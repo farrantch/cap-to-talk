@@ -20,6 +20,9 @@ All notable changes to Cap To Talk are documented here. This project follows
 
 - Rerunning the Linux installer keeps Cap To Talk starting at login; before,
   a rerun without `--autostart` turned it off.
+- Cap To Talk never presses Enter. Typing a line break pressed Enter, which
+  sends a chat message or runs a terminal command, so line breaks are now
+  typed as spaces and cleanup writes one paragraph.
 
 ## [0.3.0b4] - 2026-12-05
 

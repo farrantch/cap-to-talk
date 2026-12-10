@@ -85,7 +85,8 @@ def test_native_insertion_targets_original_window_then_restores_focus(native_des
     target = backend.capture_target()
     backend.api.current = "other"
     backend.insert_text("Hi 💬\nNext", target)
-    assert backend.api.typed == [("original", char) for char in "Hi 💬\nNext"]
+    # The line break is typed as a space, never as Enter.
+    assert backend.api.typed == [("original", char) for char in "Hi 💬 Next"]
     assert backend.api.current == "other"
     backend.release_target(target)
     assert backend._targets == {}
@@ -205,12 +206,6 @@ def test_windows_unicode_input_contains_complete_utf16_pairs(char, units):
     assert [event.ki.dwFlags for event in events] == [4, 6] * len(units)
     assert all(event.type == 1 and event.ki.wVk == 0 for event in events)
     assert ctypes.sizeof(INPUT) == (40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28)
-
-
-def test_windows_newlines_are_enter_key_events():
-    events = keyboard_inputs("\n")
-    assert [event.ki.wVk for event in events] == [13, 13]
-    assert [event.ki.dwFlags for event in events] == [0, 2]
 
 
 @pytest.fixture
@@ -374,14 +369,6 @@ def test_mac_unicode_input_includes_both_surrogate_units(mac_api):
     for item in mac_api.quartz.CGEventKeyboardSetUnicodeString.call_args_list:
         assert item.args[1:] == (2, "💬")
     assert mac_api.quartz.CGEventPost.call_count == 2
-
-
-def test_mac_newline_uses_return_key_without_unicode_payload(mac_api):
-    mac_api.type_character("\n")
-    assert [
-        item.args for item in mac_api.quartz.CGEventCreateKeyboardEvent.call_args_list
-    ] == [(None, 0x24, True), (None, 0x24, False)]
-    mac_api.quartz.CGEventKeyboardSetUnicodeString.assert_not_called()
 
 
 def test_mac_permission_revocation_prevents_insertion(mac_api):

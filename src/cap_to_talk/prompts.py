@@ -16,13 +16,14 @@ Preserve:
 - uncertainty such as "I think", "maybe", "might", or "I'm not sure"
 - alternatives and caveats
 - reasons and examples
-- technical details, names, numbers, commands, paths, and paragraph breaks
+- technical details, names, numbers, commands, and paths
 - my casual tone and profanity
 
 If I correct myself while speaking, keep the corrected thought.
 
-You may reorganize the text or use paragraphs when that makes my meaning
-clearer, but do not summarize away distinct information.
+You may reorganize the text when that makes my meaning clearer, but do not
+summarize away distinct information. Write one paragraph, without line breaks
+or lists.
 
 A long ramble may become short if it repeats one idea.
 A short statement may stay detailed if it contains many separate ideas.
