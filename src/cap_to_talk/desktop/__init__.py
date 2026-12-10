@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 
 from cap_to_talk.config import Settings
@@ -21,6 +22,10 @@ __all__ = [
 
 def create_desktop_backend(settings: Settings) -> DesktopBackend:
     if sys.platform == "linux":
+        if os.environ.get("XDG_SESSION_TYPE") == "wayland":
+            from cap_to_talk.desktop.linux_wayland import LinuxWaylandDesktop
+
+            return LinuxWaylandDesktop(settings)
         from cap_to_talk.desktop.linux_x11 import LinuxX11Desktop
 
         return LinuxX11Desktop(settings)
@@ -36,5 +41,5 @@ def create_desktop_backend(settings: Settings) -> DesktopBackend:
     platform_name = sys.platform
     raise DesktopUnavailableError(
         f"Desktop dictation is not available on {platform_name} yet. "
-        "Desktop adapters are available for Linux/X11, Windows, and macOS."
+        "Desktop adapters are available for Linux, Windows, and macOS."
     )

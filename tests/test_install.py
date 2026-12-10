@@ -31,6 +31,8 @@ FAKE_COMMANDS = (
     "systemctl",
     "openasr",
     "ollama",
+    "udevadm",
+    "gsettings",
 )
 
 pytestmark = pytest.mark.skipif(
@@ -55,6 +57,12 @@ class Installer:
                 fake_bin / command,
                 'printf "%s %s\\n" "${0##*/}" "$*" >> "$TEST_CALLS"\n',
             )
+        # sudo only records, except that it really copies the udev rule.
+        self.fake(
+            fake_bin / "sudo",
+            'printf "sudo %s\\n" "$*" >> "$TEST_CALLS"\n'
+            '[[ "$1" != install ]] || "$@"\n',
+        )
         # A new environment gets a cap-to-talk command that records saved keys.
         self.fake(
             fake_bin / "python3",
@@ -74,6 +82,8 @@ class Installer:
             '[[ "$1" == clone ]] && mkdir -p "$3" && cp -R "$TEST_SOURCE"/. "$3"\n',
         )
         self.home = tmp_path / "home"
+        self.udev = tmp_path / "udev"
+        self.udev.mkdir()
         self.config = self.home / ".config"
         self.data = self.home / ".local/share"
         self.env = {
@@ -88,6 +98,7 @@ class Installer:
             "TEST_CALLS": str(self.calls),
             "TEST_SOURCE": str(self.project),
             "TEST_SAVER": str(saver),
+            "CAP_TO_TALK_UDEV_DIR": str(self.udev),
         }
         self.env.pop("DISPLAY", None)
         for name in ("CAP_TO_TALK_CONFIRMED", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
@@ -254,10 +265,15 @@ def test_rerun_keeps_settings_and_manages_only_its_autostart(installer):
     assert config_file.read_text() == "# personalized\n"
 
     installer.install("--setup", "later")
+    assert installer.autostart.read_text() == contents
+
+    installer.install("--setup", "later", "--no-autostart")
+    assert not installer.autostart.exists()
+    installer.install("--setup", "later")
     assert not installer.autostart.exists()
 
     installer.autostart.write_text("[Desktop Entry]\nExec=/another/cap-to-talk\n")
-    installer.install("--setup", "later")
+    installer.install("--setup", "later", "--no-autostart")
     assert (
         installer.autostart.read_text()
         == "[Desktop Entry]\nExec=/another/cap-to-talk\n"
@@ -339,6 +355,50 @@ def test_uninstall_keeps_settings_unless_purged(installer):
     result = installer.run("--uninstall", "--purge")
     assert result.returncode == 0, result.stderr
     assert not config_dir.exists()
+
+
+def test_wayland_install_adds_keyboard_access_once(installer):
+    installer.env.update(XDG_SESSION_TYPE="wayland", WAYLAND_DISPLAY="wayland-9")
+    rule = installer.udev / "70-cap-to-talk.rules"
+    result = installer.run("--skip-system-packages", "--setup", "later")
+    assert result.returncode == 0, result.stderr
+
+    assert "udev rule, with sudo" in result.stdout
+    assert 'TAG+="uaccess"' in rule.read_text()
+    recorded = installer.recorded()
+    assert "sudo udevadm control --reload-rules" in recorded
+    assert any("--property-match=ID_INPUT_KEYBOARD=1" in line for line in recorded)
+    assert not any(line.startswith(("xdotool", "setxkbmap")) for line in recorded)
+
+    installer.calls.write_text("")
+    result = installer.run("--skip-system-packages", "--setup", "later")
+    assert result.returncode == 0, result.stderr
+    assert "udev rule" not in result.stdout
+    assert not any(line.startswith("sudo") for line in installer.recorded())
+
+
+def test_x11_install_leaves_udev_alone(installer):
+    installer.install("--setup", "later")
+    assert not any(line.startswith("sudo") for line in installer.recorded())
+    assert not list(installer.udev.iterdir())
+
+
+def test_uninstall_removes_keyboard_access_and_restores_caps_lock(installer):
+    installer.env.update(XDG_SESSION_TYPE="wayland", WAYLAND_DISPLAY="wayland-9")
+    installer.install("--setup", "later")
+    saved = installer.home / ".local/state/cap-to-talk/xkb-options"
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    saved.write_text("['compose:ralt']\n")
+
+    result = installer.run("--uninstall")
+    assert result.returncode == 0, result.stderr
+    recorded = installer.recorded()
+    assert (
+        "gsettings set org.gnome.desktop.input-sources xkb-options ['compose:ralt']"
+        in recorded
+    )
+    assert f"sudo rm -f -- {installer.udev}/70-cap-to-talk.rules" in recorded
+    assert not saved.exists()
 
 
 def test_purge_requires_uninstall(installer):

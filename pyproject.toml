@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cap-to-talk"
-version = "0.3.0b4"
+version = "0.3.0b5"
 description = "Push-to-talk dictation with configurable AI providers"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 authors = [{ name = "Chase Farrant" }]
-keywords = ["dictation", "speech-to-text", "openasr", "ollama", "x11"]
+keywords = ["dictation", "speech-to-text", "openasr", "ollama", "x11", "wayland"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: X11 Applications",

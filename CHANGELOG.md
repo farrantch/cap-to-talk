@@ -5,6 +5,22 @@ All notable changes to Cap To Talk are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.3.0b5] - 2026-12-09
+
+### Added
+
+- Linux works on GNOME on Wayland. Cap To Talk reads the dictation key from the
+  keyboard, types through a virtual keyboard with the US layout, and turns Caps
+  Lock off in GNOME while it runs. The installer adds a udev rule, with sudo,
+  that gives the person signed in at the computer access to both. Text goes to
+  whichever window has focus.
+- `--no-autostart` stops Cap To Talk from starting at login on Linux.
+
+### Changed
+
+- Rerunning the Linux installer keeps Cap To Talk starting at login; before,
+  a rerun without `--autostart` turned it off.
+
 ## [0.3.0b4] - 2026-12-05
 
 ### Changed
@@ -129,7 +145,8 @@ All notable changes to Cap To Talk are documented here. This project follows
 - Privacy-conscious logging and immediate temporary-audio cleanup.
 - Automated tests, linting, dependency auditing, and CodeQL analysis.
 
-[Unreleased]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b4...HEAD
+[Unreleased]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b5...HEAD
+[0.3.0b5]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b4...v0.3.0b5
 [0.3.0b4]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b3...v0.3.0b4
 [0.3.0b3]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b2...v0.3.0b3
 [0.3.0b2]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b1...v0.3.0b2

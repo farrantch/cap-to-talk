@@ -13,7 +13,7 @@ focused pull requests are welcome.
 
 ## Development setup
 
-Cap To Talk uses Python 3.12+. Linux/X11 has an installer; macOS and Windows
+Cap To Talk uses Python 3.12+. Linux (X11, or GNOME on Wayland) has an installer; macOS and Windows
 have experimental source adapters. See [platform setup](docs/desktop.md#macos-and-windows-setup)
 for native dependencies and permissions.
 

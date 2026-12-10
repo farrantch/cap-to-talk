@@ -1,6 +1,6 @@
 # Desktop integrations
 
-Cap To Talk has adapters for Linux/X11, Windows, and macOS. The Windows and macOS
+Cap To Talk has adapters for Linux (X11 and Wayland), Windows, and macOS. The Windows and macOS
 adapters are experimental: their behavior is covered by simulated tests, but
 recording, permissions, and insertion still need validation on real desktops.
 The [installer](../README.md#install) sets up the app and local models on Linux
@@ -51,7 +51,7 @@ set up, or configure a remote provider.
 hotkey = "auto"
 ```
 
-| Setting | Linux/X11 | Windows | macOS |
+| Setting | Linux | Windows | macOS |
 | --- | --- | --- | --- |
 | `auto` | Legacy `ptt_keycode` (Caps Lock by default) | Caps Lock | Caps Lock |
 | `caps_lock` | Legacy `ptt_keycode` | Caps Lock | Caps Lock |
@@ -160,6 +160,12 @@ implements a thread-safe `stop()` request for the GUI. Adapters use
   launcher owns Caps Lock remapping, keyboard-layout restoration, process
   locking, and the status-overlay process. Function-key mode leaves Caps Lock
   mapping alone.
+- `desktop/linux_wayland.py` reads the dictation key from the keyboards'
+  `/dev/input` event devices, types US-layout keys through a `/dev/uinput`
+  virtual keyboard, and turns Caps Lock off through GNOME's `xkb-options`
+  while it runs. The installer's udev rule gives the signed-in person access
+  to both devices. Wayland does not reveal the focused window, so text goes to
+  whichever window has focus once typing on the keyboard pauses for a second.
 - `desktop/windows.py` uses a low-level keyboard hook, foreground window
   handles with process IDs, and `SendInput` with UTF-16 input.
 - `desktop/macos.py` uses Quartz event taps, Accessibility window references,

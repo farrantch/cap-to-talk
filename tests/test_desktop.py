@@ -27,8 +27,17 @@ def test_unsupported_platform_has_an_actionable_error(
 
 def test_linux_selects_x11_without_connecting_to_display(monkeypatch):
     monkeypatch.setattr(desktop, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setenv("XDG_SESSION_TYPE", "x11")
     monkeypatch.delenv("DISPLAY", raising=False)
     assert isinstance(desktop.create_desktop_backend(Settings()), LinuxX11Desktop)
+
+
+def test_linux_selects_wayland_for_wayland_sessions(monkeypatch):
+    from cap_to_talk.desktop.linux_wayland import LinuxWaylandDesktop
+
+    monkeypatch.setattr(desktop, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+    assert isinstance(desktop.create_desktop_backend(Settings()), LinuxWaylandDesktop)
 
 
 @pytest.mark.parametrize("platform_name", ["darwin", "win32"])

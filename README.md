@@ -6,7 +6,7 @@
   [![CI](https://github.com/farrantch/cap-to-talk/actions/workflows/ci.yml/badge.svg)](https://github.com/farrantch/cap-to-talk/actions/workflows/ci.yml)
   [![Latest release](https://img.shields.io/github/v/release/farrantch/cap-to-talk?include_prereleases)](https://github.com/farrantch/cap-to-talk/releases)
   [![License: MIT](https://img.shields.io/badge/license-MIT-31c3e0.svg)](LICENSE)
-  ![Platforms: Linux/X11, macOS](https://img.shields.io/badge/platform-Linux%2FX11%20%7C%20macOS-ff6b5f.svg)
+  ![Platforms: Linux, macOS](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-ff6b5f.svg)
 </div>
 
 ![Cap To Talk recording, transcription, cleanup, and insertion demo](docs/assets/demo.gif)
@@ -18,7 +18,7 @@ Cloud providers such as OpenAI and Anthropic are optional.
 
 ## Install
 
-On Linux (X11) or macOS 15+, run:
+On Linux (X11, or GNOME on Wayland) or macOS 15+, run:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/farrantch/cap-to-talk/main/install.sh)"
@@ -38,7 +38,8 @@ Local models come in three sizes: standard (about 3.5 GB, 8 GB of RAM), light
 your API key when asked, or press Enter and add it later. Keys go into Keychain
 on macOS or your login keyring on Linux, never into a file.
 
-Run the command again to update; your choices are kept, and a running Cap To Talk
+Run the command again to update; your choices, including `--autostart`, are
+kept, and a running Cap To Talk
 restarts with the update. To pass options, add
 them after `--`, for example `... install.sh)" -- --autostart`:
 
@@ -47,13 +48,17 @@ them after `--`, for example `... install.sh)" -- --autostart`:
 | `--setup local\|claude\|openai\|later` | Choose the setup without being asked |
 | `--size standard\|light\|best` | Choose the local model size |
 | `--yes` | Accept the defaults (local, standard) |
-| `--autostart` | Linux: start Cap To Talk at login |
+| `--autostart` | Linux: start Cap To Talk at login (`--no-autostart` stops it) |
 | `--uninstall` | Remove Cap To Talk; add `--purge` to delete settings too |
 
 After installing:
 
 - **Linux:** Cap To Talk starts right away. Later, open it from your applications
-  menu. It needs an X11 session (not Wayland) on Ubuntu 24.04+ or a similar distribution.
+  menu. It needs Ubuntu 24.04+ or a similar distribution, with an X11 session or
+  GNOME on Wayland. On Wayland, the installer adds a udev rule (with sudo) that
+  lets the person signed in at the computer read the keyboard and type through a
+  virtual keyboard; programs you run can then do the same, as on X11. Text is
+  typed with the US keyboard layout into whichever window has focus.
 - **macOS:** Open Cap To Talk and click **Start dictation**. Enable it under
   **System Settings > Privacy & Security > Accessibility** and **Input Monitoring**,
   then quit and reopen it and start dictation again. Beta builds are not signed
