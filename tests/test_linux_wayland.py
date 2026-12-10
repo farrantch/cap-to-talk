@@ -191,6 +191,7 @@ def wayland(tmp_path, monkeypatch, gsettings):
     backend = LinuxWaylandDesktop(Settings())
     monkeypatch.setattr(backend, "check", lambda: [])
     events: list = []
+    threads: list[threading.Thread] = []
     changed = threading.Condition()
 
     def record(*item):
@@ -217,6 +218,7 @@ def wayland(tmp_path, monkeypatch, gsettings):
     def start():
         thread = threading.Thread(target=run, daemon=True)
         thread.start()
+        threads.append(thread)
         wait_for(1)
         return thread
 
@@ -234,6 +236,11 @@ def wayland(tmp_path, monkeypatch, gsettings):
         },
     )
     backend.stop()
+    # The listener restores Caps Lock as it stops; let it finish before the fake
+    # gsettings is undone, or it changes the real setting.
+    for thread in threads:
+        thread.join(timeout=5)
+        assert not thread.is_alive()
     keyboards.close()
 
 
