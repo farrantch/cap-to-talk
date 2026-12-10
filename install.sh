@@ -37,7 +37,7 @@ Options:
       --no-autostart          Linux: stop starting it at login (reruns keep
                               the current choice)
       --skip-system-packages  Linux: do not install packages with apt-get
-      --version TAG           macOS: install a specific release, such as v0.3.0b1
+      --version TAG           Install a specific release, such as v0.3.0b1
       --dmg PATH              macOS: install from a local disk image
       --uninstall             Remove Cap To Talk; settings, saved keys, models,
                               OpenASR, and Ollama are kept
@@ -761,6 +761,18 @@ linux_install_udev_rule() {
     sudo udevadm settle
 }
 
+# The newest published release, prereleases included; GitHub lists newest first.
+linux_newest_release() {
+    local found
+    curl -fsSL "https://api.github.com/repos/${repo}/releases?per_page=20" \
+        -o "${work_dir}/releases.json" || fail "Could not read releases from GitHub."
+    found="$(grep -Eo '"tag_name": *"[^"]+"' "${work_dir}/releases.json" | head -n 1 || true)"
+    found="${found%\"}"
+    found="${found##*\"}"
+    [[ -n "${found}" ]] || fail "No Cap To Talk release was found."
+    printf '%s\n' "${found}"
+}
+
 # Whether this is a desktop session Cap To Talk can start in.
 linux_desktop_session() {
     case "${XDG_SESSION_TYPE:-}" in
@@ -819,7 +831,7 @@ linux_install() {
             printf '  • install missing Ubuntu/Debian desktop packages (with sudo)\n'
         fi
         if [[ -z "${checkout}" ]]; then
-            printf '  • download Cap To Talk into %s\n' "${managed_dir}"
+            printf '  • download %s into %s\n' "${tag:-the newest release}" "${managed_dir}"
         fi
         printf '  • create a Python environment and an applications-menu launcher\n'
         describe_setup
@@ -840,13 +852,18 @@ linux_install() {
 
     if [[ -z "${checkout}" ]]; then
         command -v git >/dev/null 2>&1 || fail "git is required."
+        if [[ -z "${tag}" ]]; then
+            tag="$(linux_newest_release)"
+        fi
         if [[ -d "${managed_dir}/.git" ]]; then
-            log "Updating ${managed_dir}"
-            git -C "${managed_dir}" pull --ff-only
+            log "Updating ${managed_dir} to ${tag}"
+            git -C "${managed_dir}" fetch --tags --force origin
         else
-            log "Downloading Cap To Talk"
+            log "Downloading Cap To Talk ${tag}"
             git clone "https://github.com/${repo}.git" "${managed_dir}"
         fi
+        git -C "${managed_dir}" -c advice.detachedHead=false checkout --quiet \
+            "refs/tags/${tag}"
         # Pass the answers on so the downloaded copy does not ask again.
         local answers=()
         if [[ "${setup}" != existing ]]; then

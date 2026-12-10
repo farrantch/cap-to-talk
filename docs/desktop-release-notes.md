@@ -23,15 +23,16 @@ only what you choose, without asking for an administrator password:
 Open Cap To Talk, click **Start dictation**, and enable it under Accessibility and
 Input Monitoring when asked. Quit and reopen it, start dictation, and hold Caps Lock.
 
-On Ubuntu 24.04+ with X11 or GNOME on Wayland, the same command installs Cap To
-Talk from source and starts it. On Wayland it uses sudo to add a udev rule that
+On Ubuntu 24.04+ with X11 or GNOME on Wayland, the same command installs the
+newest release from source and starts it. On Wayland it uses sudo to add a udev rule that
 lets Cap To Talk read the dictation key and type through a virtual keyboard.
 
 Other downloads:
 
 - macOS 15+ disk images: Apple Silicon (arm64) or Intel (x86_64).
 - Windows 11 x64: run the setup executable.
-- Ubuntu 24.04+ x64: install the .deb and use an X11 session.
+- Ubuntu 24.04+ x64: install the .deb. It works on X11 and GNOME on Wayland,
+  where it adds the same udev rule.
 
 These installers bundle Python and application dependencies. Except through the
 installer command above, local AI services and models require separate

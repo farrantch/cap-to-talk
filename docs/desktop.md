@@ -163,8 +163,8 @@ implements a thread-safe `stop()` request for the GUI. Adapters use
 - `desktop/linux_wayland.py` reads the dictation key from the keyboards'
   `/dev/input` event devices, types US-layout keys through a `/dev/uinput`
   virtual keyboard, and turns Caps Lock off through GNOME's `xkb-options`
-  while it runs. The installer's udev rule gives the signed-in person access
-  to both devices. Wayland does not reveal the focused window, so text goes to
+  while it runs. The udev rule that the installer and the `.deb` add gives the
+  signed-in person access to both devices. Wayland does not reveal the focused window, so text goes to
   whichever window has focus once typing on the keyboard pauses for a second.
 - `desktop/windows.py` uses a low-level keyboard hook, foreground window
   handles with process IDs, and `SendInput` with UTF-16 input.

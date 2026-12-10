@@ -5,6 +5,19 @@ All notable changes to Cap To Talk are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.3.0b6] - 2026-12-10
+
+### Added
+
+- The Linux .deb works on GNOME on Wayland. It adds the installer's udev rule,
+  applies it to connected keyboards, and needs `gsettings` to turn Caps Lock off.
+
+### Changed
+
+- On Linux, the install command installs the newest release instead of the
+  `main` branch, and reruns update to the newest release. `--version TAG`
+  installs a specific release on Linux too.
+
 ## [0.3.0b5] - 2026-12-09
 
 ### Added
@@ -148,7 +161,8 @@ All notable changes to Cap To Talk are documented here. This project follows
 - Privacy-conscious logging and immediate temporary-audio cleanup.
 - Automated tests, linting, dependency auditing, and CodeQL analysis.
 
-[Unreleased]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b5...HEAD
+[Unreleased]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b6...HEAD
+[0.3.0b6]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b5...v0.3.0b6
 [0.3.0b5]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b4...v0.3.0b5
 [0.3.0b4]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b3...v0.3.0b4
 [0.3.0b3]: https://github.com/farrantch/cap-to-talk/compare/v0.3.0b2...v0.3.0b3

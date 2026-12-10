@@ -9,6 +9,7 @@ import importlib.metadata
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -27,9 +28,39 @@ PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text())
 VERSION = PROJECT["project"]["version"]
 SIGNED = os.environ.get("REQUIRE_SIGNING", "").lower() == "true"
 
+# Apply the Wayland keyboard rule to devices already connected.
+DEB_POSTINST = """#!/bin/sh
+set -e
+if [ "$1" = configure ] && command -v udevadm >/dev/null 2>&1; then
+    udevadm control --reload-rules || true
+    udevadm trigger --action=change --subsystem-match=input \\
+        --property-match=ID_INPUT_KEYBOARD=1 || true
+    udevadm trigger --action=change --subsystem-match=misc \\
+        --sysname-match=uinput || true
+fi
+"""
+DEB_POSTRM = """#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    udevadm control --reload-rules 2>/dev/null || true
+fi
+"""
+
 
 def run(*arguments: str | Path, **kwargs) -> None:
     subprocess.run([str(item) for item in arguments], check=True, **kwargs)
+
+
+def udev_rule() -> str:
+    """Return the Wayland keyboard-access rule, as install.sh writes it."""
+    match = re.search(
+        r"^linux_udev_rule\(\) \{\n    cat <<'EOF'\n(.+?)^EOF$",
+        (ROOT / "install.sh").read_text(),
+        re.MULTILINE | re.DOTALL,
+    )
+    if match is None:
+        raise RuntimeError("install.sh has no udev rule.")
+    return match.group(1)
 
 
 def collect_notices() -> None:
@@ -247,12 +278,20 @@ def package() -> None:
                 "Maintainer: Chase Farrant\nSection: sound\nPriority: optional\n"
                 "Depends: libc6 (>= 2.39), libegl1, libopengl0, libxcb-cursor0, "
                 "libxkbcommon-x11-0, libportaudio2, xdotool, "
-                "xprintidle, libnotify-bin, "
+                "xprintidle, libnotify-bin, libglib2.0-bin, "
                 "x11-xkb-utils, x11-xserver-utils\nRecommends: gnome-keyring\n"
                 "Homepage: https://github.com/farrantch/cap-to-talk\n"
                 "Description: Push-to-talk dictation with configurable AI providers\n"
-                " Desktop settings and global dictation for X11 sessions.\n"
+                " Desktop settings and global dictation for X11 and GNOME on Wayland.\n"
+                " On Wayland, a udev rule lets the person signed in at the computer\n"
+                " read the keyboard and type through a virtual keyboard.\n"
             )
+            for name, script in (("postinst", DEB_POSTINST), ("postrm", DEB_POSTRM)):
+                (control / name).write_text(script)
+                (control / name).chmod(0o755)
+            rules = staging / "usr/lib/udev/rules.d"
+            rules.mkdir(parents=True)
+            (rules / "70-cap-to-talk.rules").write_text(udev_rule())
             applications = staging / "usr/share/applications"
             applications.mkdir(parents=True)
             (applications / "cap-to-talk.desktop").write_text(
