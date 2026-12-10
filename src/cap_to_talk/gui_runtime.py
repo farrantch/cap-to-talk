@@ -121,6 +121,7 @@ class DictationController(QObject):
             context = nullcontext()
             if sys.platform == "linux":
                 from cap_to_talk.desktop.linux_keyboard import prepared_keyboard
+                from cap_to_talk.desktop.linux_x11 import LinuxX11Desktop
 
                 failures = [
                     item.detail
@@ -129,7 +130,9 @@ class DictationController(QObject):
                 ]
                 if failures:
                     raise RuntimeError("; ".join(failures))
-                context = prepared_keyboard(settings)
+                # The Wayland adapter turns Caps Lock off itself.
+                if isinstance(backend, LinuxX11Desktop):
+                    context = prepared_keyboard(settings)
             with context:
                 self.application.run()
         except Exception as error:

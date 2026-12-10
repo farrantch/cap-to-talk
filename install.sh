@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install, update, or uninstall Cap To Talk on Linux (X11) or macOS 15+:
+# Install, update, or uninstall Cap To Talk on Linux (X11 or GNOME on Wayland)
+# or macOS 15+:
 #   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/farrantch/cap-to-talk/main/install.sh)"
 
 set -euo pipefail
@@ -11,7 +12,7 @@ openai_model="gpt-audio-1.5"
 ollama_team="3MU9H2V9Y9"
 assume_yes=false
 start_app=true
-enable_autostart=false
+enable_autostart=""
 install_packages=true
 setup=""
 size=""
@@ -33,6 +34,8 @@ Options:
       --size NAME             Local model size: standard, light, or best
       --no-start              Do not start Cap To Talk afterwards
       --autostart             Linux: start Cap To Talk at desktop login
+      --no-autostart          Linux: stop starting it at login (reruns keep
+                              the current choice)
       --skip-system-packages  Linux: do not install packages with apt-get
       --version TAG           macOS: install a specific release, such as v0.3.0b1
       --dmg PATH              macOS: install from a local disk image
@@ -109,6 +112,7 @@ while (($#)); do
             shift
             ;;
         --autostart) enable_autostart=true ;;
+        --no-autostart) enable_autostart=false ;;
         --skip-system-packages) install_packages=false ;;
         --version)
             (($# >= 2)) || fail "--version requires a release tag."
@@ -675,6 +679,8 @@ linux_setup() {
     autostart_file="${config_root}/autostart/cap-to-talk.desktop"
     menu_file="${data_root}/applications/cap-to-talk.desktop"
     service_file="${config_root}/systemd/user/cap-to-talk-openasr.service"
+    # Tests point CAP_TO_TALK_UDEV_DIR elsewhere.
+    udev_rule_file="${CAP_TO_TALK_UDEV_DIR:-/etc/udev/rules.d}/70-cap-to-talk.rules"
     ollama_dir=""
     openasr_log_hint="journalctl --user -u cap-to-talk-openasr.service"
 }
@@ -715,7 +721,7 @@ linux_desktop_entry() {
 [Desktop Entry]
 Type=Application
 Name=Cap To Talk
-Comment=Hold Caps Lock to dictate into the active X11 window
+Comment=Hold Caps Lock to dictate into the active window
 Exec=${project_dir}/scripts/start.sh
 TryExec=${project_dir}/scripts/start.sh
 Icon=${project_dir}/docs/assets/icon.png
@@ -723,6 +729,45 @@ Terminal=false
 Categories=Utility;Accessibility;Audio;
 Keywords=dictation;speech;voice;transcription;
 EOF
+}
+
+# Wayland lets no app watch keys or type into other apps, so Cap To Talk reads
+# the keyboards and types through a virtual keyboard. This gives the person
+# signed in at the computer access to both, as X11 gives every app.
+linux_udev_rule() {
+    cat <<'EOF'
+# Cap To Talk on Wayland: read the dictation key and type through /dev/uinput.
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", TAG+="uaccess"
+KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", TAG+="uaccess"
+EOF
+}
+
+linux_needs_udev_rule() {
+    [[ "${XDG_SESSION_TYPE:-}" == wayland ]] \
+        && ! linux_udev_rule | cmp -s - "${udev_rule_file}"
+}
+
+linux_install_udev_rule() {
+    linux_needs_udev_rule || return 0
+    log "Adding keyboard access for Wayland (${udev_rule_file})"
+    command -v sudo >/dev/null 2>&1 || fail "sudo is required."
+    linux_udev_rule >"${work_dir}/70-cap-to-talk.rules"
+    sudo install -m 0644 "${work_dir}/70-cap-to-talk.rules" "${udev_rule_file}"
+    sudo udevadm control --reload-rules
+    # Apply it to devices already connected, so no restart is needed.
+    sudo udevadm trigger --action=change --subsystem-match=input \
+        --property-match=ID_INPUT_KEYBOARD=1
+    sudo udevadm trigger --action=change --subsystem-match=misc --sysname-match=uinput
+    sudo udevadm settle
+}
+
+# Whether this is a desktop session Cap To Talk can start in.
+linux_desktop_session() {
+    case "${XDG_SESSION_TYPE:-}" in
+        x11) [[ -n "${DISPLAY:-}" ]] ;;
+        wayland) [[ -n "${WAYLAND_DISPLAY:-}" ]] ;;
+        *) return 1 ;;
+    esac
 }
 
 linux_owns() {
@@ -766,8 +811,6 @@ linux_stop_running() {
 
 linux_install() {
     local was_running=false
-    [[ "${XDG_SESSION_TYPE:-}" != wayland ]] \
-        || fail "Wayland is not supported. Log into an X11 session and rerun."
 
     plan_setup
     if [[ -z "${CAP_TO_TALK_CONFIRMED:-}" ]]; then
@@ -785,6 +828,9 @@ linux_install() {
         fi
         if [[ "${enable_autostart}" == true ]]; then
             printf '  • start Cap To Talk automatically at desktop login\n'
+        fi
+        if linux_needs_udev_rule; then
+            printf '  • let Cap To Talk read its key and type on Wayland (a udev rule, with sudo)\n'
         fi
         printf '\nExisting settings and vocabulary files are preserved.\n'
         confirm
@@ -811,9 +857,12 @@ linux_install() {
     fi
     project_dir="${checkout}"
 
-    local required_commands=(
-        curl flock notify-send python3 setxkbmap xdotool xkbcomp xmodmap xprintidle xset
-    )
+    local required_commands=(curl flock notify-send python3)
+    if [[ "${XDG_SESSION_TYPE:-}" == wayland ]]; then
+        required_commands+=(gsettings udevadm)
+    else
+        required_commands+=(setxkbmap xdotool xkbcomp xmodmap xprintidle xset)
+    fi
     if [[ "${need_openasr}" == true ]]; then
         required_commands+=(systemctl)
     fi
@@ -851,6 +900,7 @@ EOF
         install_ollama
     fi
 
+    linux_install_udev_rule
     if linux_stop_running; then
         was_running=true
     fi
@@ -864,6 +914,13 @@ EOF
     seed_settings
     apply_setup
     linux_desktop_entry >"${menu_file}"
+    # Without --autostart or --no-autostart, a rerun keeps the current choice.
+    if [[ -z "${enable_autostart}" ]]; then
+        enable_autostart=false
+        if linux_owns "${autostart_file}"; then
+            enable_autostart=true
+        fi
+    fi
     if [[ "${enable_autostart}" == true ]]; then
         mkdir -p "$(dirname -- "${autostart_file}")"
         {
@@ -886,10 +943,10 @@ EOF
     elif [[ -n "${key_needed}" ]]; then
         printf '\nInstalled. Save your API key, then start Cap To Talk from your\n'
         printf 'applications menu:\n  cap-to-talk --save-key %s\n' "${key_needed}"
-    elif [[ "${was_running}" == true && "${XDG_SESSION_TYPE:-}" == x11 && -n "${DISPLAY:-}" ]]; then
+    elif [[ "${was_running}" == true ]] && linux_desktop_session; then
         nohup "${project_dir}/scripts/start.sh" >/dev/null 2>&1 &
         printf '\nInstalled. Cap To Talk restarted with the update.\n'
-    elif [[ "${start_app}" == true && "${XDG_SESSION_TYPE:-}" == x11 && -n "${DISPLAY:-}" ]]; then
+    elif [[ "${start_app}" == true ]] && linux_desktop_session; then
         nohup "${project_dir}/scripts/start.sh" >/dev/null 2>&1 &
         printf '\nInstalled. Cap To Talk is starting; hold Caps Lock to try it.\n'
     else
@@ -904,6 +961,9 @@ linux_uninstall() {
     local command_name command_link
     project_dir="${checkout:-${managed_dir}}"
     printf 'This removes Cap To Talk from %s and its OpenASR user service.\n' "${project_dir}"
+    if [[ -f "${udev_rule_file}" ]]; then
+        printf 'Its Wayland keyboard access (%s) is removed with sudo.\n' "${udev_rule_file}"
+    fi
     printf 'Saved keys, models, OpenASR, and Ollama are kept.\n'
     if [[ "${purge}" == true ]]; then
         printf 'Settings, vocabulary, and logs are deleted.\n'
@@ -913,6 +973,16 @@ linux_uninstall() {
     confirm
 
     linux_stop_running || true
+    # Turn Caps Lock back on if Cap To Talk stopped without restoring it.
+    if [[ -f "${state_dir}/xkb-options" ]]; then
+        gsettings set org.gnome.desktop.input-sources xkb-options \
+            "$(<"${state_dir}/xkb-options")" 2>/dev/null || true
+        rm -f -- "${state_dir}/xkb-options"
+    fi
+    if [[ -f "${udev_rule_file}" ]]; then
+        sudo rm -f -- "${udev_rule_file}"
+        sudo udevadm control --reload-rules
+    fi
 
     systemctl --user disable --now cap-to-talk-openasr.service 2>/dev/null || true
     rm -f -- "${service_file}"

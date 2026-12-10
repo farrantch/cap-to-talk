@@ -242,9 +242,8 @@ class MacOSAPI:
         with self.objc.autorelease_pool():
             if not self.ax.AXIsProcessTrusted():
                 raise DesktopUnavailableError("Accessibility permission was revoked.")
-            code = {"\n": 0x24, "\t": 0x30}.get(char, 0)
             for pressed in (True, False):
-                event = q.CGEventCreateKeyboardEvent(None, code, pressed)
+                event = q.CGEventCreateKeyboardEvent(None, 0, pressed)
                 if event is None:
                     raise DesktopUnavailableError(
                         "macOS could not create a keyboard event."
@@ -253,10 +252,9 @@ class MacOSAPI:
                 q.CGEventSetIntegerValueField(
                     event, q.kCGEventSourceUserData, EVENT_TAG
                 )
-                if char not in ("\n", "\t"):
-                    q.CGEventKeyboardSetUnicodeString(
-                        event, len(char.encode("utf-16-le")) // 2, char
-                    )
+                q.CGEventKeyboardSetUnicodeString(
+                    event, len(char.encode("utf-16-le")) // 2, char
+                )
                 q.CGEventPost(q.kCGHIDEventTap, event)
 
     def listen(

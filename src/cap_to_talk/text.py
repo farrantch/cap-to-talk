@@ -15,23 +15,14 @@ _REPLACEMENTS = {
 
 
 def normalize_for_typing(text: str) -> str:
-    """Normalize typography while retaining intentional paragraph breaks."""
+    """Normalize typography and put the text on one line.
+
+    Typing a line break would press Enter, which sends a chat message or runs
+    a terminal command, so line breaks and tabs become single spaces.
+    """
     for old, new in _REPLACEMENTS.items():
         text = text.replace(old, new)
-
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
-    lines = [" ".join(line.split()) for line in text.split("\n")]
-
-    normalized: list[str] = []
-    previous_blank = False
-    for line in lines:
-        blank = not line
-        if blank and previous_blank:
-            continue
-        normalized.append(line)
-        previous_blank = blank
-
-    return "\n".join(normalized).strip()
+    return " ".join(text.split())
 
 
 def strip_wrapping_quotes(text: str) -> str:

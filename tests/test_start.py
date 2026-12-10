@@ -87,6 +87,60 @@ def test_launcher_does_not_remap_keyboard_when_transcription_check_fails(tmp_pat
 
 
 @pytest.mark.skipif(os.name != "posix", reason="Linux launcher")
+@pytest.mark.parametrize("display", [":0", None])
+def test_wayland_leaves_the_keyboard_map_to_the_app(tmp_path, display):
+    project, env, calls = prepare_launcher(tmp_path)
+    env["XDG_SESSION_TYPE"] = "wayland"
+    env.pop("DISPLAY")
+    if display:
+        env["DISPLAY"] = display
+    executable(
+        project / ".venv/bin/cap-to-talk-status",
+        'printf "status\\n" >> "$TEST_CALLS"\nexec sleep 60\n',
+    )
+    # The app gives a started status popup time to record itself.
+    executable(
+        project / ".venv/bin/cap-to-talk",
+        'printf "app %s\\n" "$*" >> "$TEST_CALLS"\n'
+        'if [[ "$1" == run ]]; then\n'
+        "    for _ in {1..50}; do\n"
+        '        grep -qx status "$TEST_CALLS" && break\n'
+        "        sleep 0.1\n"
+        "    done\n"
+        "fi\n",
+    )
+    result = subprocess.run(
+        ["bash", project / "scripts/start.sh"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
+    recorded = calls.read_text()
+    assert "xkbcomp" not in recorded
+    assert "setxkbmap" not in recorded
+    assert "app run" in recorded
+    # The status popup needs XWayland.
+    assert ("status" in recorded.split("\n")) == bool(display)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Linux launcher")
+def test_launcher_rejects_unknown_sessions(tmp_path):
+    project, env, calls = prepare_launcher(tmp_path)
+    env["XDG_SESSION_TYPE"] = "tty"
+    result = subprocess.run(
+        ["bash", project / "scripts/start.sh"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 1
+    assert "X11 or Wayland" in result.stderr
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Linux launcher")
 def test_function_shortcut_does_not_remap_caps_lock(tmp_path):
     project, env, calls = prepare_launcher(tmp_path)
     executable(project / ".venv/bin/python", "echo '66 f8'\n")

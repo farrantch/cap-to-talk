@@ -19,7 +19,8 @@ post_roll_seconds = 0.25
 # auto: Caps Lock on macOS and Windows, the legacy keycode on Linux.
 # Choices: auto, caps_lock, or f1 through f12.
 hotkey = "auto"
-# X11 keycode used for auto/caps_lock on Linux; normally Caps Lock.
+# X11 keycode (the kernel keycode plus 8) used for auto/caps_lock on Linux,
+# on X11 and Wayland alike; normally Caps Lock.
 ptt_keycode = 66
 # Recording starts once the key has been held this long; shorter presses are
 # ignored. Speak after the Recording popup appears.

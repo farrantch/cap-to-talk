@@ -602,6 +602,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.smoke_test:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    elif os.environ.get("XDG_SESSION_TYPE") == "wayland" and os.environ.get("DISPLAY"):
+        # Through XWayland the status popup can sit bottom-right without taking
+        # focus from the window being dictated into; Wayland allows neither.
+        os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
     application = QApplication([sys.argv[0]])
     application.setApplicationName("Cap To Talk")
     application.setOrganizationName("CapToTalk")

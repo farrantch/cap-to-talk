@@ -34,14 +34,19 @@ printf '%s\n' "$$" >"${pid_file}"
     echo "Python environment not found. Run ./install.sh first." >&2
     exit 1
 }
-[[ "${XDG_SESSION_TYPE:-}" == "x11" ]] || {
-    echo "Cap To Talk requires an X11 desktop session." >&2
-    exit 1
-}
-[[ -n "${DISPLAY:-}" ]] || {
-    echo "The X11 DISPLAY variable is not set." >&2
-    exit 1
-}
+case "${XDG_SESSION_TYPE:-}" in
+    x11)
+        [[ -n "${DISPLAY:-}" ]] || {
+            echo "The X11 DISPLAY variable is not set." >&2
+            exit 1
+        }
+        ;;
+    wayland) ;;
+    *)
+        echo "Cap To Talk requires an X11 or Wayland desktop session." >&2
+        exit 1
+        ;;
+esac
 
 # shellcheck disable=SC2317,SC2329 # Invoked by cleanup.
 restore_keyboard() {
@@ -73,17 +78,23 @@ settings = load_settings()
 print(settings.ptt_keycode, settings.hotkey)
 ')"
 
-keyboard_state="$(mktemp "${runtime_dir}/cap-to-talk-keyboard.XXXXXX.xkb")"
-xkbcomp -xkb "${DISPLAY}" "${keyboard_state}" >/dev/null 2>&1
-if [[ "${hotkey:-auto}" == auto || "${hotkey}" == caps_lock ]]; then
-    setxkbmap -option caps:none
-    xmodmap -e 'clear Lock'
-    xmodmap -e "keycode ${ptt_keycode} = NoSymbol"
+# On Wayland the app turns Caps Lock off in GNOME itself.
+if [[ "${XDG_SESSION_TYPE}" == x11 ]]; then
+    keyboard_state="$(mktemp "${runtime_dir}/cap-to-talk-keyboard.XXXXXX.xkb")"
+    xkbcomp -xkb "${DISPLAY}" "${keyboard_state}" >/dev/null 2>&1
+    if [[ "${hotkey:-auto}" == auto || "${hotkey}" == caps_lock ]]; then
+        setxkbmap -option caps:none
+        xmodmap -e 'clear Lock'
+        xmodmap -e "keycode ${ptt_keycode} = NoSymbol"
+    fi
 fi
 # The X11 adapter disables repeat for its selected key and restores it on exit.
 
-"${status_bin}" >>"${state_dir}/status.log" 2>&1 &
-status_pid="$!"
+# The status popup is an X11 window; on Wayland it runs through XWayland.
+if [[ -n "${DISPLAY:-}" ]]; then
+    "${status_bin}" >>"${state_dir}/status.log" 2>&1 &
+    status_pid="$!"
+fi
 "${app_bin}" run >>"${state_dir}/cap-to-talk.log" 2>&1 &
 app_pid="$!"
 

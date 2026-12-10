@@ -27,8 +27,17 @@ def test_unsupported_platform_has_an_actionable_error(
 
 def test_linux_selects_x11_without_connecting_to_display(monkeypatch):
     monkeypatch.setattr(desktop, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setenv("XDG_SESSION_TYPE", "x11")
     monkeypatch.delenv("DISPLAY", raising=False)
     assert isinstance(desktop.create_desktop_backend(Settings()), LinuxX11Desktop)
+
+
+def test_linux_selects_wayland_for_wayland_sessions(monkeypatch):
+    from cap_to_talk.desktop.linux_wayland import LinuxWaylandDesktop
+
+    monkeypatch.setattr(desktop, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+    assert isinstance(desktop.create_desktop_backend(Settings()), LinuxWaylandDesktop)
 
 
 @pytest.mark.parametrize("platform_name", ["darwin", "win32"])
@@ -268,7 +277,8 @@ def test_linux_insert_restores_focus_after_typing_into_original_window(monkeypat
     )
 
     pause.assert_called_once()
-    typed.assert_called_once_with("First line.\nSecond line.", 3)
+    # The line break is typed as a space, never as Enter.
+    typed.assert_called_once_with("First line. Second line.", 3)
     assert [item.args[0] for item in run.call_args_list] == [
         ["xdotool", "windowactivate", "--sync", "original-window"],
         ["xdotool", "windowactivate", "--sync", "current-window"],

@@ -3,7 +3,9 @@
 Cap To Talk now includes a settings window and tray/menu-bar controls,
 configurable microphones and shortcuts, provider selection, API-key storage in
 the operating system's credential store, and a bottom-right status popup while
-you dictate. A quick, accidental tap of the dictation key is ignored.
+you dictate. A quick, accidental tap of the dictation key is ignored, and
+Cap To Talk never presses Enter, so dictation can't send a message or run a
+command on its own.
 
 Choose separate transcription/cleanup providers or one audio-capable model.
 Connect your own provider account or an existing local service.
@@ -21,6 +23,10 @@ only what you choose, without asking for an administrator password:
 Open Cap To Talk, click **Start dictation**, and enable it under Accessibility and
 Input Monitoring when asked. Quit and reopen it, start dictation, and hold Caps Lock.
 
+On Ubuntu 24.04+ with X11 or GNOME on Wayland, the same command installs Cap To
+Talk from source and starts it. On Wayland it uses sudo to add a udev rule that
+lets Cap To Talk read the dictation key and type through a virtual keyboard.
+
 Other downloads:
 
 - macOS 15+ disk images: Apple Silicon (arm64) or Intel (x86_64).
@@ -28,7 +34,7 @@ Other downloads:
 - Ubuntu 24.04+ x64: install the .deb and use an X11 session.
 
 These installers bundle Python and application dependencies. Except through the
-macOS installer command above, local AI services and models require separate
+installer command above, local AI services and models require separate
 installation.
 
 These beta builds are **not signed** by Apple or Microsoft. The macOS installer
