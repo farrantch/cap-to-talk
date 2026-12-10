@@ -9,7 +9,6 @@ goes to whichever window has focus when it is typed.
 from __future__ import annotations
 
 import ast
-import fcntl
 import logging
 import os
 import select
@@ -180,6 +179,9 @@ class VirtualKeyboard:
     """A uinput keyboard that types US-layout characters."""
 
     def __init__(self, path: Path = UINPUT) -> None:
+        # Unix only; imported here so this module loads on every platform.
+        import fcntl
+
         self.fd = os.open(path, os.O_WRONLY | os.O_NONBLOCK)
         try:
             fcntl.ioctl(self.fd, UI_SET_EVBIT, EV_KEY)
@@ -215,6 +217,8 @@ class VirtualKeyboard:
         time.sleep(0.002)
 
     def close(self) -> None:
+        import fcntl
+
         with suppress(OSError):
             fcntl.ioctl(self.fd, UI_DEV_DESTROY)
         os.close(self.fd)
